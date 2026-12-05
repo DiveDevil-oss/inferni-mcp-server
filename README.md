@@ -280,6 +280,9 @@ Try the tools interactively with the MCP Inspector: `npx @modelcontextprotocol/i
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [MIT](LICENSE).
 
+Also by Inferni: [Inferni Token Saver](https://github.com/DiveDevil-oss/inferni-token-saver), which makes your Claude
+usage go further by keeping big files and web pages out of the chat and letting a free local model do the reading.
+
 ---
 
 Made by [Inferni](https://infernicantavit.com) · [Discord](https://discord.gg/WW8snzSW68)

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-05)
 
 - Secret blanking now catches values after names like `DISCORD_TOKEN=` or `BOT_PASSWORD:` even when they
   aren't in the app's `.env`, without hiding ordinary words such as "tokens" or "Co-Authored-By".
