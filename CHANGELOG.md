@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 (2026-12-05)
+
+First release.
+
+- Read-only tools: `list_apps`, `app_status`, `read_logs`, `crash_report`, `pc_health`.
+- Optional control tools (`start_app`, `stop_app`, `restart_app`) when `allow_control` is on.
+- Apps from a TOML config file, or from Inferni App Manager 1.2+ (control goes through its panel).
+- Secrets from each app's `.env` and common token patterns are blanked out of everything the AI reads.
+- Apps started by the AI keep running after the AI app closes (Windows job breakaway, with a Task
+  Scheduler fallback).
+- State kept in `%USERPROFILE%\.inferni-mcp` so Store-installed AI apps (whose AppData writes are
+  redirected) and other AI apps see the same apps.
+- Setup guides for Claude Desktop (free plan), VS Code + Copilot Free, Gemini CLI and LM Studio.
