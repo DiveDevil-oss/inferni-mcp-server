@@ -14,7 +14,9 @@ _ERROR_RE = re.compile(r"\b(ERROR|CRITICAL|FATAL|Traceback|Exception)\b|^\s*\w+(
 _WARN_RE = re.compile(r"\b(WARN|WARNING)\b", re.I)
 # Values that look like credentials even if they're not in a .env file.
 _SECRET_PATTERNS = [
-    re.compile(r"(?i)\b(token|secret|password|passwd|api[_-]?key|authorization)\b(\s*[:=]\s*|\s+)(['\"]?)[^\s'\",;]{6,}"),
+    # The keyword may be part of a longer name (DISCORD_TOKEN, BOT_PASSWORD) but not of a longer word ("tokens").
+    re.compile(r"(?i)((?<![a-z])(?:token|secret|password|passwd|api[_-]?key|authorization)(?![a-z])[\w-]*)"
+               r"(\s*[:=]\s*|\s+)(['\"]?)[^\s'\",;]{6,}"),
     re.compile(r"\b[MNO][A-Za-z\d_-]{23,25}\.[A-Za-z\d_-]{6}\.[A-Za-z\d_-]{27,38}\b"),  # Discord bot token
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),                                      # GitHub token
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),                                            # common API key style

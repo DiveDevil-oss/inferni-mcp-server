@@ -59,3 +59,10 @@ def test_tail_reads_only_the_end_and_drops_the_cut_line(tmp_path):
 def test_last_error_skips_the_traceback_header():
     assert last_error(LOG) == "ValueError: bad"
     assert last_error(["all good"]) is None
+
+
+def test_secret_names_inside_longer_names_are_caught_but_not_ordinary_words():
+    from inferni_mcp.logs import REDACTED, redact
+    assert REDACTED in redact("loaded DISCORD_TOKEN=abcdefghijk123")
+    assert redact("Co-Authored-By: Claude Opus") == "Co-Authored-By: Claude Opus"
+    assert redact("used 1234567 tokens today") == "used 1234567 tokens today"

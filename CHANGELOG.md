@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Secret blanking now catches values after names like `DISCORD_TOKEN=` or `BOT_PASSWORD:` even when they
+  aren't in the app's `.env`, without hiding ordinary words such as "tokens" or "Co-Authored-By".
 - `start_app`, `stop_app` and `restart_app` on Inferni App Manager apps now wait for the panel to report
   the result ("Stopped", "Restarted, running as PID 1234") instead of returning "Stopping…" straight
   away. An app that exits on start is reported as an error with its exit code; a slow one gets a clear
