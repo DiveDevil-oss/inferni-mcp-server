@@ -250,7 +250,13 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 backslashes are doubled, then fully quit and reopen the AI app. Run `inferni-mcp --check` in a terminal. If
 that prints an error, the AI app sees the same error.
 
-**Claude Desktop says the server failed.** Its logs are in `%APPDATA%\Claude\logs\mcp-server-inferni.log`.
+**Claude Desktop doesn't list inferni, even after a restart.** Newer Store/MSIX installs of Claude Desktop
+read their config from `%LOCALAPPDATA%\Claude-Data\claude_<id>\claude_desktop_config.json` instead of
+`%APPDATA%\Claude\`. Open that file (Settings → Developer → Edit Config opens the right one) and add the
+`mcpServers` entry there, next to the settings already in it. Check it loaded under **+ → Plugins →
+Connectors**, where **inferni** should have a toggle.
+
+**Claude Desktop says the server failed.** Its logs are in `%APPDATA%\Claude\logs\` (or `%LOCALAPPDATA%\Claude\logs\` on Store installs).
 
 **"No apps are set up yet".** Add `[apps.…]` sections or `app_manager` to the config file.
 
