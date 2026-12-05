@@ -174,7 +174,11 @@ def spawn_detached(cmd: list[str], cwd: Path, log: Path | None = None, gui: bool
 def process_matches(pid: int, create_time: float) -> bool:
     """True if ``pid`` is still the same process (not a recycled PID)."""
     try:
-        return abs(psutil.Process(pid).create_time() - create_time) < 1.0
+        proc = psutil.Process(pid)
+        if abs(proc.create_time() - create_time) >= 1.0:
+            return False
+        # On Linux/macOS a program that has exited stays a "zombie" until its parent collects it.
+        return proc.status() != psutil.STATUS_ZOMBIE
     except (psutil.Error, ValueError, TypeError):
         return False
 
