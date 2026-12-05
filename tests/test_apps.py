@@ -45,32 +45,69 @@ def test_apps_left_running_by_a_closed_panel_are_still_seen(app_manager, sleeper
     assert "nothing is supervising" in alpha.note
 
 
-def test_control_goes_through_the_panel(app_manager):
-    write_panel_state(app_manager, {})
-    src = AppManagerSource(app_manager)
-    seen = {}
-
-    def fake_panel():  # answers the first request like the real panel's bridge does
-        req_dir = app_manager / ".requests"
-        for _ in range(100):
+def _fake_panel(root, message="OK", after=None, seen=None, delay=0.3):
+    """Answers the first request like the real panel's bridge, then (after a delay) reports new app states."""
+    def run():
+        req_dir = root / ".requests"
+        for _ in range(200):
             files = list(req_dir.glob("*.json")) if req_dir.exists() else []
             if files:
-                req = json.loads(files[0].read_text(encoding="utf-8"))
-                seen.update(req)
-                (app_manager / ".responses").mkdir(exist_ok=True)
-                (app_manager / ".responses" / files[0].name).write_text(
-                    json.dumps({"ok": True, "message": "Restarting…"}), encoding="utf-8")
+                if seen is not None:
+                    seen.update(json.loads(files[0].read_text(encoding="utf-8")))
+                (root / ".responses").mkdir(exist_ok=True)
+                (root / ".responses" / files[0].name).write_text(
+                    json.dumps({"ok": True, "message": message}), encoding="utf-8")
                 files[0].unlink()
+                if after is not None:
+                    time.sleep(delay)
+                    write_panel_state(root, after)
                 return
             time.sleep(0.05)
-
-    t = threading.Thread(target=fake_panel)
+    t = threading.Thread(target=run)
     t.start()
+    return t
+
+
+def test_control_goes_through_the_panel_and_waits_for_the_result(app_manager):
+    write_panel_state(app_manager, {"alpha": {"state": "running", "pid": 111}})
+    src = AppManagerSource(app_manager)
+    seen = {}
+    t = _fake_panel(app_manager, "Restarting…", after={"alpha": {"state": "running", "pid": 222}}, seen=seen)
     alpha = next(a for a in src.list() if a.name == "alpha")
-    assert src.control(alpha, "restart") == "Restarting…"
+    assert src.control(alpha, "restart") == "Restarted, running as PID 222"
     t.join()
     assert seen["action"] == "restart" and seen["bot"] == "alpha" and seen["from"] == "inferni-mcp"
     assert not list((app_manager / ".responses").glob("*.json"))
+
+
+def test_stop_waits_until_the_app_has_stopped(app_manager):
+    write_panel_state(app_manager, {"alpha": {"state": "running", "pid": 111}})
+    src = AppManagerSource(app_manager)
+    t = _fake_panel(app_manager, "Stopping…", after={"alpha": {"state": "stopped", "last_exit_code": 0}}, delay=1.0)
+    alpha = next(a for a in src.list() if a.name == "alpha")
+    started = time.time()
+    assert src.control(alpha, "stop") == "Stopped"
+    assert time.time() - started >= 0.9  # it waited for the panel instead of returning "Stopping…"
+    t.join()
+
+
+def test_an_app_that_crashes_on_start_is_an_error(app_manager):
+    write_panel_state(app_manager, {"alpha": {"state": "stopped"}})
+    src = AppManagerSource(app_manager)
+    t = _fake_panel(app_manager, "Starting…", after={"alpha": {"state": "crashed", "last_exit_code": 1}})
+    with pytest.raises(LaunchError, match="exit code 1"):
+        src.control(next(a for a in src.list() if a.name == "alpha"), "start")
+    t.join()
+
+
+def test_a_slow_app_gets_a_clear_note_instead_of_hanging(app_manager, monkeypatch):
+    monkeypatch.setattr("inferni_mcp.apps.SETTLE_TIMEOUT_S", 1.0)
+    write_panel_state(app_manager, {"alpha": {"state": "running", "pid": 111}})
+    src = AppManagerSource(app_manager)
+    t = _fake_panel(app_manager, "Stopping…", after={"alpha": {"state": "stopping", "pid": 111}})
+    result = src.control(next(a for a in src.list() if a.name == "alpha"), "stop")
+    assert "still shows as stopping" in result
+    t.join()
 
 
 def test_a_refused_request_becomes_an_error(app_manager, monkeypatch):

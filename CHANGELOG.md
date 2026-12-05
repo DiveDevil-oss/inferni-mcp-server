@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `start_app`, `stop_app` and `restart_app` on Inferni App Manager apps now wait for the panel to report
+  the result ("Stopped", "Restarted, running as PID 1234") instead of returning "Stopping…" straight
+  away. An app that exits on start is reported as an error with its exit code; a slow one gets a clear
+  note after 25 seconds instead of hanging.
+
 ## 0.1.0 (2026-12-05)
 
 First release.

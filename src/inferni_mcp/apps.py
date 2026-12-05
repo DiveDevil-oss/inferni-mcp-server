@@ -34,6 +34,7 @@ AM_HEALTH = "status.json"
 PANEL_STALE_S = 15.0
 PANEL_START_TIMEOUT_S = 40.0
 REQUEST_TIMEOUT_S = 20.0
+SETTLE_TIMEOUT_S = 25.0   # how long to wait for the panel to report the result
 STOP_TIMEOUT_S = 10.0
 
 
@@ -213,18 +214,44 @@ class AppManagerSource:
             data = _read_json(res)
             if data is not None:
                 try:
+                    answered = res.stat().st_mtime
+                except OSError:
+                    answered = time.time()
+                try:
                     res.unlink()
                 except OSError:
                     pass
                 if not data.get("ok"):
                     raise LaunchError(str(data.get("message") or "The panel refused the request"))
-                return opened + str(data.get("message") or "Done")
+                return opened + self._settle(app, action, answered)
             time.sleep(0.25)
         try:
             (req_dir / f"{req_id}.json").unlink()
         except OSError:
             pass
         raise LaunchError("Inferni App Manager didn't answer in time")
+
+    def _settle(self, app: App, action: str, answered: float) -> str:
+        """Wait until the panel reports what the request led to, so the AI gets the result, not "Stopping…"."""
+        old_pid = app.pid if app.state == "running" else None
+        deadline = time.time() + SETTLE_TIMEOUT_S
+        state = "unknown"
+        while time.time() < deadline:
+            panel = self.panel_state()
+            s = (panel or {}).get("apps", {}).get(app.name)
+            if panel and isinstance(s, dict) and float(panel.get("updated") or 0) >= answered - 0.05:
+                state, pid, code = str(s.get("state") or "unknown"), s.get("pid"), s.get("last_exit_code")
+                if action == "stop" and state in ("stopped", "crashed", "gave_up"):
+                    return "Stopped"
+                if action in ("start", "restart"):
+                    if state == "running" and pid and (action == "start" or pid != old_pid):
+                        return f"{'Started' if action == 'start' else 'Restarted'}, running as PID {pid}"
+                    if state in ("crashed", "gave_up") or (state == "stopped" and code not in (None, 0)):
+                        raise LaunchError(f"it started but exited straight away (exit code {code}). "
+                                          "Check its log with read_logs.")
+            time.sleep(0.5)
+        return (f"Asked the panel to {action} it, but after {SETTLE_TIMEOUT_S:g}s it still shows as {state}. "
+                "Check again with app_status.")
 
 
 # ====================================================================== config apps
