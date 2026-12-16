@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
 
 MAX_LINES = 200
@@ -22,6 +23,11 @@ _SECRET_PATTERNS = [
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),                                            # common API key style
     re.compile(r"https://(?:\w+\.)?discord(?:app)?\.com/api/webhooks/\d+/[\w-]+"),       # Discord webhook
 ]
+
+# A date and time at the start of a line, maybe after a bracket, a level ("INFO 2026-...") or a JSON key.
+_STAMP_RE = re.compile(r"""^\s*(?:\{\s*"\w+"\s*:\s*")?[\[(<]*(?:[A-Za-z]{4,8}[\]:]?\s+[\[(]?)?"""
+                       r"""(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d(?::\d\d)?)(?:[.,](\d{1,6})\d*)?(Z|[+-]\d\d:?\d\d)?""")
+_AGO_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?|h|hours?|d|days?)(?:\s+ago)?", re.I)
 
 
 def is_error(line: str) -> bool:
@@ -81,6 +87,65 @@ def tail_lines(path: Path, max_bytes: int = TAIL_BYTES) -> list[str]:
     if start > 0 and lines:
         lines = lines[1:]  # first line is probably cut in half
     return lines
+
+
+def tail_with_rotated(path: Path) -> list[str]:
+    """Like tail_lines, with the previous rotated log (bot.log.1) in front, for looking back in time."""
+    return tail_lines(path.with_name(path.name + ".1")) + tail_lines(path)
+
+
+def line_time(line: str) -> float | None:
+    """When a line was logged, if it starts with a date and time (local time unless it names a zone)."""
+    m = _STAMP_RE.match(line)
+    if not m:
+        return None
+    day, clock, fraction, zone = m.groups()
+    part = f".{fraction:0<6}" if fraction and clock.count(":") == 2 else ""
+    try:
+        return datetime.fromisoformat(f"{day}T{clock}{part}{zone or ''}").timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def parse_when(text: str, now: float, after: float | None = None) -> float:
+    """"30m", "2h", "1d", "14:00" or "2026-12-16 14:00" as a timestamp.
+
+    A bare clock time is the last time it was that time, or with ``after`` the first one after it
+    (so since 22:00 until 01:00 works across midnight).
+    """
+    text = text.strip()
+    if m := _AGO_RE.fullmatch(text):
+        return now - float(m.group(1)) * {"m": 60, "h": 3600, "d": 86400}[m.group(2)[0].lower()]
+    try:
+        if re.fullmatch(r"\d{1,2}:\d\d(:\d\d)?", text):
+            base = datetime.fromtimestamp(now if after is None else after)
+            parts = [int(p) for p in text.split(":")]
+            when = base.replace(hour=parts[0], minute=parts[1], second=parts[2] if len(parts) > 2 else 0, microsecond=0)
+            if after is None and when > base:
+                when -= timedelta(days=1)
+            elif after is not None and when < base:
+                when += timedelta(days=1)
+            return when.timestamp()
+        return datetime.fromisoformat(text).timestamp()
+    except (ValueError, OverflowError, OSError):
+        raise ValueError(f"Can't read the time {text!r}. Use 30m, 2h, 1d, 14:00 or 2026-12-16 14:00") from None
+
+
+def between(lines: Sequence[str], since: float | None, until: float | None) -> tuple[list[str], float | None]:
+    """Lines logged in a time window, and the oldest time in the log (None: the log has no times).
+
+    Lines without a time of their own (tracebacks) go with the line above them.
+    """
+    out: list[str] = []
+    oldest = current = None
+    for line in lines:
+        stamp = line_time(line)
+        if stamp is not None:
+            current = stamp
+            oldest = stamp if oldest is None else min(oldest, stamp)
+        if current is not None and (since is None or current >= since) and (until is None or current <= until):
+            out.append(line)
+    return out, oldest
 
 
 def _with_tracebacks(lines: list[str], keep: list[bool]) -> list[bool]:

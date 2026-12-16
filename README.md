@@ -49,10 +49,12 @@ sees anything.
 | Tool | What it does | Changes anything? |
 |---|---|---|
 | `list_apps` | Every app with its state, uptime, CPU and memory | No |
-| `app_status` | Full details for one app: health report, last error, recent events | No |
-| `read_logs` | The end of an app's log, filtered to errors, warnings or a search term | No |
-| `crash_report` | What crashed or failed in the last hours, with the error that caused it | No |
+| `app_status` | Full details for one app: health report, last error, open ports, recent events | No |
+| `read_logs` | The end of an app's log, filtered to errors, warnings, a search term or a time ("since 14:00", "last 2h") | No |
+| `crash_report` | What crashed or failed in the last hours, with the error that caused it and the log from just before | No |
 | `pc_health` | CPU, memory, disk space, uptime, warnings and the busiest processes | No |
+| `list_ports` | Which app or program uses which TCP port, and whether other computers could reach it | No |
+| `action_history` | What AI apps started, stopped or restarted from here, and whether it worked | No |
 | `start_app` / `stop_app` / `restart_app` | Change what's running | **Yes**: only when `allow_control = true` |
 
 With control off (the default), those three tools don't exist at all, so the AI can't use them even if it
@@ -213,7 +215,7 @@ control in another:
 | `--config PATH` | `INFERNI_MCP_CONFIG` | Use a different config file |
 | `--app-manager PATH` | `INFERNI_APP_MANAGER` | Folder of Inferni App Manager |
 | `--allow-control` / `--read-only` | `INFERNI_MCP_ALLOW_CONTROL=1` / `0` | Turn control on or off |
-| | `INFERNI_MCP_STATE_DIR` | Where PIDs of started apps are kept (default `%USERPROFILE%\.inferni-mcp`) |
+| | `INFERNI_MCP_STATE_DIR` | Where PIDs of started apps and the action history are kept (default `%USERPROFILE%\.inferni-mcp`) |
 
 For example, in Claude Desktop:
 

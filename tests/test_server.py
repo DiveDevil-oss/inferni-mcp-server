@@ -31,7 +31,8 @@ def data(result):
 
 def test_read_only_by_default_and_control_tools_only_when_allowed(app_manager):
     ro = tool_names(Config(app_manager=app_manager))
-    assert set(ro) == {"list_apps", "app_status", "read_logs", "crash_report", "pc_health"}
+    assert set(ro) == {"list_apps", "app_status", "read_logs", "crash_report", "pc_health",
+                       "list_ports", "action_history"}
     assert all(t.annotations.read_only_hint for t in ro.values())
     rw = tool_names(Config(app_manager=app_manager, allow_control=True))
     assert {"start_app", "stop_app", "restart_app"} <= set(rw)

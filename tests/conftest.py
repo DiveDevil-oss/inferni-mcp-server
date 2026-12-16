@@ -26,6 +26,12 @@ def sleeper(tmp_path):
         pass
 
 
+@pytest.fixture(autouse=True)
+def own_state_dir(tmp_path, monkeypatch):
+    """Tests never touch the real saved state or action history."""
+    monkeypatch.setenv("INFERNI_MCP_STATE_DIR", str(tmp_path / "state"))
+
+
 @pytest.fixture
 def app_manager(tmp_path):
     """A fake Inferni App Manager folder with two bots and their logs."""

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0 (2026-12-16)
+
+- `read_logs` can filter by time with `since` and `until` ("30m", "2h", "14:00", "2026-12-16 14:00"). It also
+  looks in the previous rotated log (`bot.log.1`), and says so when a log has no dates and times.
+- `crash_report` shows up to 10 log lines from just before each of the newest crashes (Inferni App Manager
+  apps whose logs have dates and times).
+- New `list_ports`: which app or program listens on which TCP port, and whether other computers could reach
+  it. `app_status` shows the app's own ports.
+- New `action_history`: what was started, stopped or restarted through Inferni MCP, and whether it worked.
+  Kept only on this computer, next to the saved PIDs, with secrets blanked out.
+
 ## 0.1.1 (2026-12-05)
 
 - Secret blanking now catches values after names like `DISCORD_TOKEN=` or `BOT_PASSWORD:` even when they
