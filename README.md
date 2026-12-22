@@ -24,7 +24,7 @@ Everything runs on your own computer. Inferni MCP has no account, no cloud servi
 read locally, and values from each app's `.env` file (tokens, passwords, keys) are blanked out before the AI
 sees anything.
 
-![Inferni MCP in the official MCP Inspector: the five read-only tools (app_status, crash_report, list_apps, pc_health, read_logs) and the list_apps result showing three Inferni App Manager bots and their state](docs/screenshot.png)
+![Inferni MCP in the official MCP Inspector: the seven read-only tools (action_history, app_status, crash_report, list_apps, list_ports, pc_health, read_logs) and the list_apps result showing two Inferni App Manager bots and their state](docs/screenshot.png)
 
 ---
 
