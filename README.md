@@ -201,6 +201,11 @@ log = "bot.log"          # optional, relative to cwd; default inferni-mcp.log
 [apps.backup]
 command = ["powershell", "-File", "backup.ps1"]
 cwd = "C:/scripts"
+
+# Inferni App Manager on another computer, look only. The command connects there and prints a snapshot as JSON;
+# src/inferni_mcp/remote.py says what is in it.
+[remotes.my-server]
+command = ["python", "C:/scripts/snapshot.py"]
 ```
 
 Each app's `.env` file (in its `cwd`) is used for blanking secrets out of logs. It's never shown to the AI.

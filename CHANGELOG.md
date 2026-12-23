@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-12-23)
+
+- Inferni App Manager on another computer, look only: `[remotes.NAME]` with a command that prints a snapshot.
+  Its apps show up in `list_apps`, `app_status`, `read_logs` and `crash_report`, marked with the computer's name.
+
 ## 0.2.0 (2026-12-16)
 
 - `read_logs` can filter by time with `since` and `until` ("30m", "2h", "14:00", "2026-12-16 14:00"). It also

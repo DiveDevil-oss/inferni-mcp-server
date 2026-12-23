@@ -13,6 +13,10 @@ Example ``config.toml``::
     command = ["python", "backup.py"]
     cwd = "C:/scripts/backup"
     log = "backup.log"            # optional, relative to cwd; default: inferni-mcp.log in cwd
+
+    # Inferni App Manager on another computer, look only: a command that prints a snapshot (see remote.py).
+    [remotes.my-server]
+    command = ["python", "C:/scripts/snapshot.py"]
 """
 from __future__ import annotations
 
@@ -43,10 +47,17 @@ class AppConfig:
 
 
 @dataclass
+class RemoteConfig:
+    name: str
+    command: list[str]
+
+
+@dataclass
 class Config:
     allow_control: bool = False
     app_manager: Path | None = None
     apps: dict[str, AppConfig] = field(default_factory=dict)
+    remotes: dict[str, RemoteConfig] = field(default_factory=dict)
     source: Path | None = None  # the file it came from, if any
 
 
@@ -100,6 +111,18 @@ def _parse_app(name: str, raw: object, base: Path) -> AppConfig:
     return AppConfig(name=name, command=list(command), cwd=cwd, log=log)
 
 
+def _parse_remote(name: str, raw: object) -> RemoteConfig:
+    if not APP_NAME_RE.match(name) or name.endswith((".", " ")):
+        raise ConfigError(f"[remotes.{name}]: names may use letters, digits, space, '.', '_' and '-' (max 64)")
+    command = raw.get("command") if isinstance(raw, dict) else None
+    if not (isinstance(command, list) and command and all(isinstance(c, str) and c for c in command)):
+        raise ConfigError(f"[remotes.{name}]: 'command' must be a non-empty list of strings")
+    unknown = set(raw) - {"command"}
+    if unknown:
+        raise ConfigError(f"[remotes.{name}]: unknown setting(s): {', '.join(sorted(unknown))}")
+    return RemoteConfig(name=name, command=[os.path.expandvars(c) for c in command])
+
+
 def load_config(path: Path | None = None, *, allow_control: bool | None = None,
                 app_manager: str | None = None) -> Config:
     """Read the config file (if any), then apply environment variables and CLI overrides."""
@@ -114,7 +137,7 @@ def load_config(path: Path | None = None, *, allow_control: bool | None = None,
     elif explicit:
         raise ConfigError(f"Config file not found: {path}")
 
-    unknown = set(data) - {"allow_control", "app_manager", "apps"}
+    unknown = set(data) - {"allow_control", "app_manager", "apps", "remotes"}
     if unknown:
         raise ConfigError(f"{path}: unknown setting(s): {', '.join(sorted(unknown))}")
 
@@ -139,6 +162,11 @@ def load_config(path: Path | None = None, *, allow_control: bool | None = None,
         raise ConfigError("[apps] must be a table of apps")
     for name, raw in apps.items():
         cfg.apps[name] = _parse_app(name, raw, base)
+    remotes = data.get("remotes", {})
+    if not isinstance(remotes, dict):
+        raise ConfigError("[remotes] must be a table of computers")
+    for name, raw in remotes.items():
+        cfg.remotes[name] = _parse_remote(name, raw)
     return cfg
 
 

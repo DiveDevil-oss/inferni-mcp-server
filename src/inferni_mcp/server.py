@@ -24,6 +24,7 @@ from .logs import (
     tail_lines,
     tail_with_rotated,
 )
+from .remote import RemoteAppManagerSource
 
 PROBLEM_KINDS = {"crashed", "gave_up", "stuck", "killed", "error"}
 MAX_HEALTH_CHARS = 1500
@@ -34,6 +35,7 @@ CRASH_LOG_WINDOW_S = 600     # older lines than this have little to do with the 
 
 INSTRUCTIONS = """\
 Inferni MCP shows the apps, bots and scripts running on this computer and the computer's health.
+Apps with "computer" run on another one: their logs can be read, but they can't be started or stopped from here.
 Start with list_apps to see app names. Use read_logs with level="errors" to find out why an app failed,
 and crash_report for what went wrong recently. pc_health shows CPU, memory, disks and busy processes.
 list_ports shows which app uses which network port. action_history shows what was started or stopped from here.
@@ -61,6 +63,7 @@ class Registry:
                 self.notes.append(f"Inferni App Manager not found at {cfg.app_manager} (no bots.json there)")
         if cfg.apps:
             self.sources.append(ConfigSource(cfg.apps))
+        self.sources += [RemoteAppManagerSource(r) for r in cfg.remotes.values()]
         if not self.sources:
             self.notes.append("No apps are set up yet. Add an [apps] section or app_manager to the Inferni MCP "
                               "config file to manage apps. PC health works without it.")
@@ -79,7 +82,11 @@ class Registry:
             raise ToolError(f"More than one app is called {name!r} (in Inferni App Manager and in the config). "
                             "Rename one of them.")
         names = ", ".join(sorted(a.name for _, a in everything)) or "none"
-        raise ToolError(f"No app called {name!r}. Apps: {names}")
+        raise ToolError(" ".join([f"No app called {name!r}. Apps: {names}", *self.problems()]))
+
+    def problems(self) -> list[str]:
+        """Other computers that didn't answer the last time."""
+        return [s.problem for s in self.sources if isinstance(s, RemoteAppManagerSource) and s.problem]
 
 
 def _app_events(src: Source, app: App | None = None, since: float = 0.0) -> list[dict]:
@@ -103,7 +110,8 @@ def _log_before(app: App, ts: float) -> list[str]:
 
 
 def _app_pids(reg: Registry) -> dict[int, str]:
-    return {a.pid: a.name for _src, a in reg.all() if a.pid and a.state != "stopped"}
+    return {a.pid: a.name for src in reg.sources if not isinstance(src, RemoteAppManagerSource)
+            for a in src.list() if a.pid and a.state != "stopped"}
 
 
 def _secrets(app: App) -> list[str]:
@@ -126,8 +134,9 @@ def build_server(cfg: Config) -> MCPServer:
         """List every app, bot and script Inferni MCP knows about, with state, uptime, CPU and memory."""
         apps = [app.summary() for _src, app in reg.all()]
         out: dict[str, object] = {"apps": apps, "can_control": cfg.allow_control}
-        if reg.notes:
-            out["notes"] = reg.notes
+        notes = reg.notes + reg.problems()
+        if notes:
+            out["notes"] = notes
         return out
 
     @mcp.tool(annotations=read_only)
@@ -135,8 +144,9 @@ def build_server(cfg: Config) -> MCPServer:
         """Full details for one app: state, resources, health report, last error and recent events."""
         src, a = reg.find(app)
         out = a.summary()
-        out["folder"] = str(a.folder)
-        out["log_file"] = str(a.log_path)
+        out["folder"] = str(a.extra.get("folder") or a.folder)
+        if not a.computer:
+            out["log_file"] = str(a.log_path)
         health = src.health(a)
         if health:
             text = str(health)
@@ -144,7 +154,7 @@ def build_server(cfg: Config) -> MCPServer:
         err = last_error(tail_lines(a.log_path, 256 * 1024), _secrets(a))
         if err:
             out["last_error_in_log"] = err
-        if a.pid and a.state != "stopped":
+        if a.pid and a.state != "stopped" and not a.computer:
             try:
                 open_ports = [p for p in ports.listening({a.pid: a.name}) if p.get("app") == a.name]
             except ports.PortsError:

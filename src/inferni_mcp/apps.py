@@ -53,6 +53,7 @@ class App:
     restart_limit: int | None = None
     last_exit_code: int | None = None
     note: str = ""
+    computer: str = ""                # set for apps on another computer
     extra: dict[str, object] = field(default_factory=dict)
 
     @property
@@ -61,6 +62,8 @@ class App:
 
     def summary(self) -> dict[str, object]:
         out: dict[str, object] = {"name": self.name, "state": self.state, "managed_by": self.source}
+        if self.computer:
+            out["computer"] = self.computer
         if self.pid:
             out["pid"] = self.pid
         if self.started and self.state in ("running", "stopping"):
