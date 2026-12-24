@@ -57,3 +57,10 @@ def test_remote_config(tmp_path):
     f.write_text('[remotes.FAR]\ncommand = "x"\n', encoding="utf-8")
     with pytest.raises(ConfigError):
         load_config(f)
+
+
+def test_another_manager_is_named(tmp_path):
+    state = {"apps": {"far bot": {"state": "running", "pid": 4, "started": 1}, "off": {"state": "stopped"}}}
+    cfg = remote(tmp_path, f"print({json.dumps(json.dumps(dict(SNAP, manager='AMP', state=state)))})")
+    assert {a["managed_by"] for a in data(call(cfg, "list_apps"))["apps"]} == {"AMP on FAR"}
+    assert data(call(cfg, "crash_report"))["problems"] == []

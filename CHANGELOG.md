@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 (2026-12-24)
+
+- A `[remotes.NAME]` snapshot may say what runs the apps there with `"manager": "AMP"`; `managed_by` then shows that
+  instead of App Manager.
+
 ## 0.3.0 (2026-12-23)
 
 - Inferni App Manager on another computer, look only: `[remotes.NAME]` with a command that prints a snapshot.

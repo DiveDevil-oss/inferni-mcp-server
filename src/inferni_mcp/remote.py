@@ -5,6 +5,7 @@ A command from the config fetches one snapshot (how it connects is its own busin
     {"bots": {...bots.json...}, "state": {...panel_state.json...}, "age": 0.4,
      "apps": {"my-bot": {"log": "the end of bot.log", "health": {...status.json...}}}}
 
+``manager`` is optional: what runs the apps there, when it isn't App Manager ("AMP").
 ``age`` is how old the state is in seconds, by the other computer's clock. The command must blank the values from
 each app's .env itself, so they never leave that computer. The snapshot is kept as a small copy in the state
 folder, and read like a local App Manager.
@@ -77,6 +78,8 @@ class RemoteAppManagerSource(AppManagerSource):
             (folder / AM_HEALTH).write_text(json.dumps(app.get("health")), encoding="utf-8")
             bots[name] = {"working_dir": str(folder), "restart_limit": spec.get("restart_limit"),
                           "there": str(spec.get("working_dir") or "")}
+        manager = str(snap.get("manager") or "app-manager")[:40]
+        self.name = f"{manager} on {self.cfg.name}"
         state = snap.get("state") or {}
         (self.root / AM_REGISTRY).write_text(json.dumps(bots), encoding="utf-8")
         (self.root / AM_STATE).write_text(json.dumps(state), encoding="utf-8")
