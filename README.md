@@ -1,5 +1,7 @@
 # Inferni MCP
 
+Version: 0.3.1
+
 **Let your AI assistant see and manage the apps, bots and scripts running on your PC: free, local and read-only by default.**
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Inferni-5865F2?logo=discord&logoColor=white)](https://discord.gg/WW8snzSW68)
